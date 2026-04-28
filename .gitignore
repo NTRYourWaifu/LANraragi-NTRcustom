@@ -1,0 +1,25 @@
+# Perl runtime dependencies (385MB, do not commit)
+runtime/
+
+# Logs
+log/*.log
+log/*.log.*.gz
+log/*.lock
+
+# Runtime temp files
+temp/
+*.pid
+*.pid-*
+
+# Redis dump
+dump.rdb
+
+# Config with sensitive data (API keys, paths)
+lrr.conf
+
+# Node modules
+node_modules/
+
+# OS files
+.DS_Store
+Thumbs.db
