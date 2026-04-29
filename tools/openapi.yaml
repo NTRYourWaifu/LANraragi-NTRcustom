@@ -1069,6 +1069,58 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OperationResponse'
+  /archives/{id}/rename_file:
+    put:
+      security:
+        - api_key: []
+      operationId: renameArchiveFile
+      x-mojo-to: api-archive#rename_file
+      summary: 🔑 Rename archive file on disk
+      description: >-
+        Rename the archive's physical file on disk to match the given title.
+        The server extracts the current file extension and renames to new_title.ext.
+      tags:
+        - archives
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: SHA1 identifier of the Archive to rename.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              required:
+                - new_title
+              properties:
+                new_title:
+                  type: string
+                  description: New title to use as filename stem (without extension)
+      responses:
+        '200':
+          description: File renamed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationResponse'
+              example:
+                operation: rename_file
+                success: 1
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationResponse'
+        '423':
+          description: Locked resource response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationResponse'
   /archives/{id}/thumbnail:
     get:
       operationId: getArchiveThumbnail

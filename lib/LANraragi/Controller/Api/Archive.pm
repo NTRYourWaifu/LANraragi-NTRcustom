@@ -14,8 +14,8 @@ use File::Basename;
 use LANraragi::Utils::Generic  qw(render_api_response is_archive get_bytelength exec_with_lock);
 use LANraragi::Utils::Database qw(get_archive_json set_isnew);
 use LANraragi::Utils::Logging  qw(get_logger);
-use LANraragi::Utils::Redis    qw(redis_encode);
-use LANraragi::Utils::Path     qw(compat_path get_archive_path move_path);
+use LANraragi::Utils::Redis    qw(redis_encode redis_decode);
+use LANraragi::Utils::Path     qw(compat_path get_archive_path move_path rename_path);
 
 use LANraragi::Utils::Login qw(is_logged_in_api);
 
@@ -358,6 +358,58 @@ sub update_metadata {
                 render_api_response( $self, "update_metadata", undef, $successMessage );
             } else {
                 render_api_response( $self, "update_metadata", $err );
+            }
+        }
+    );
+}
+
+sub rename_file {
+    my $self = shift->openapi->valid_input or return;
+    my $id   = $self->stash('id');
+
+    my $new_title = $self->req->param('new_title');
+
+    unless ( defined $new_title && $new_title ne "" ) {
+        return render_api_response( $self, "rename_file", "Missing new_title parameter." );
+    }
+
+    return unless exec_with_lock(
+        $self,
+        "archive-write:$id",
+        "rename_file",
+        $id,
+        sub {
+            my $logger   = get_logger( "Archive API ", "lanraragi" );
+            my $redis    = $self->LRR_CONF->get_redis;
+            my $raw_file = $redis->hget( $id, "file" );
+            $redis->quit();
+
+            my $old_file = redis_decode($raw_file);
+            my $old_path = $old_file;
+            my $old_name = basename($old_file);
+            my ($ext)    = $old_name =~ /(\.[^.]+)$/;
+            $ext //= "";
+
+            my $new_name = "$new_title$ext";
+            my $new_path = dirname($old_file) . "/$new_name";
+
+            $logger->info("rename_file: old_name=[$old_name] new_name=[$new_name]");
+
+            if ( $old_name eq $new_name ) {
+                $logger->info("rename_file: already correct, skipping");
+                return render_api_response( $self, "rename_file", undef, "File already named correctly." );
+            }
+
+            if ( rename_path( $old_path, $new_path ) ) {
+                my $redis2 = $self->LRR_CONF->get_redis;
+                $redis2->hset( $id, "file", redis_encode($new_path) );
+                $redis2->hset( $id, "name", redis_encode($new_title) );
+                $redis2->quit();
+                $logger->info("rename_file: success -> [$new_name]");
+                render_api_response( $self, "rename_file", undef, "File renamed to \"$new_name\"." );
+            } else {
+                $logger->error("rename_file: FAILED old=[$old_path] new=[$new_path] err=$! win32err=$^E");
+                render_api_response( $self, "rename_file", "Failed to rename file: $!" );
             }
         }
     );

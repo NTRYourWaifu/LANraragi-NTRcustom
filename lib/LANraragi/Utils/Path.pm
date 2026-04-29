@@ -77,7 +77,10 @@ sub rename_path ( $old_file, $new_file ) {
     if ( IS_UNIX ) {
         return CORE::rename $old_file, $new_file;
     } else {
-        return Win32::LongPath::renameL( decode_utf8( $old_file ), decode_utf8( $new_file ) );
+        if ( length($old_file) < 260 && length($new_file) < 260 ) {
+            return CORE::rename $old_file, $new_file;
+        }
+        return Win32::LongPath::renameL( $old_file, $new_file );
     }
 }
 
@@ -85,8 +88,11 @@ sub move_path ( $old_file, $new_file ) {
     if ( IS_UNIX ) {
         return move( $old_file, $new_file );
     } else {
-        return unless Win32::LongPath::copyL( decode_utf8( $old_file ), decode_utf8( $new_file ) );
-        return Win32::LongPath::unlinkL( decode_utf8( $old_file ) );
+        if ( length($old_file) < 260 && length($new_file) < 260 ) {
+            return move( $old_file, $new_file );
+        }
+        return unless Win32::LongPath::copyL( $old_file, $new_file );
+        return Win32::LongPath::unlinkL( $old_file );
     }
 }
 
